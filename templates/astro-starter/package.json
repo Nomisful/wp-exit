@@ -1,0 +1,15 @@
+{
+  "name": "site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/verify.mjs --static dist --mode guard",
+    "preview": "astro preview",
+    "verify": "node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "astro": "^5.0.0",
+    "node-html-parser": "^9.0.4"
+  }
+}

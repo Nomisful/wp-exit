@@ -1,0 +1,89 @@
+---
+// SEO head + page shell. SEO values come from frontmatter (crawled from the
+// old site at migration, edited later by the update-seo skill). JSON-LD
+// page-level fields are regenerated at build time so they never go stale
+// (design "JSON-LD"; eng review D6).
+import site from '../site.json';
+import '../styles/site.css';
+
+const { data, collection } = Astro.props;
+const seo = data.seo ?? {};
+const canonical = seo.canonical ?? new URL(data.path, site.productionOrigin).href;
+const pageTitle = seo.title ?? (data.path === '/' ? site.title : `${data.title} | ${site.title}`);
+const og = seo.og ?? {};
+const ARTICLE = new Set(['Article', 'BlogPosting', 'NewsArticle']);
+const typesOf = (n) => (Array.isArray(n?.['@type']) ? n['@type'] : [n?.['@type']]);
+const isoDate = (d) => (d ? `${d.replace(' ', 'T')}Z` : undefined);
+
+function refresh(node) {
+  if (!node || typeof node !== 'object') return node;
+  const types = typesOf(node);
+  if (types.some((t) => ARTICLE.has(t))) {
+    node.headline = data.title;
+    if (data.date) node.datePublished = isoDate(data.date);
+    if (data.modified || data.date) node.dateModified = isoDate(data.modified || data.date);
+    node.url = canonical;
+  }
+  if (types.includes('WebPage')) node.url = canonical;
+  return node;
+}
+
+function breadcrumb() {
+  const items = [{ name: site.title, path: '/' }];
+  if (collection === 'posts' && site.blogBase) items.push({ name: 'Blog', path: site.blogBase });
+  if (data.path !== '/') items.push({ name: data.title, path: data.path });
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, item: new URL(it.path, site.productionOrigin).href })),
+  };
+}
+
+let jsonld;
+if (Array.isArray(data.jsonld)) {
+  // Migrated page: keep exactly its own blocks (possibly none), refresh page-level fields.
+  jsonld = structuredClone(data.jsonld).map((block) => {
+    if (Array.isArray(block['@graph'])) block['@graph'] = block['@graph'].map(refresh);
+    else refresh(block);
+    return block;
+  });
+  const hasCrumb = jsonld.some((b) => (b['@graph'] ?? [b]).some((n) => typesOf(n).includes('BreadcrumbList')));
+  if (!hasCrumb && data.path !== '/') jsonld.push({ '@context': 'https://schema.org', ...breadcrumb() });
+} else {
+  // Pages created after migration: site nodes + a page node + breadcrumb.
+  const page = collection === 'posts'
+    ? { '@type': 'BlogPosting', headline: data.title, datePublished: isoDate(data.date), dateModified: isoDate(data.modified || data.date), url: canonical }
+    : { '@type': 'WebPage', name: data.title, url: canonical };
+  jsonld = [{ '@context': 'https://schema.org', '@graph': [...(site.siteNodes ?? []), page, ...(data.path !== '/' ? [breadcrumb()] : [])] }];
+}
+const current = Astro.url.pathname;
+---
+<!doctype html>
+<html lang={site.language || 'en'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    {seo.description && <meta name="description" content={seo.description} />}
+    <link rel="canonical" href={canonical} />
+    {seo.robots && <meta name="robots" content={seo.robots} />}
+    {og.title && <meta property="og:title" content={og.title} />}
+    {og.description && <meta property="og:description" content={og.description} />}
+    {og.image && <meta property="og:image" content={og.image} />}
+    {og.type && <meta property="og:type" content={og.type} />}
+    <meta property="og:url" content={canonical} />
+    <link rel="alternate" type="application/rss+xml" title={site.title} href="/rss.xml" />
+    {jsonld.map((block) => <script type="application/ld+json" set:html={JSON.stringify(block)} />)}
+  </head>
+  <body>
+    <header class="site">
+      <div class="wrap">
+        <a class="brand" href="/">{site.title}</a>
+        <nav aria-label="Main">
+          {site.nav.map((item) => <a href={item.path} aria-current={current === item.path ? 'page' : undefined}>{item.title}</a>)}
+        </nav>
+      </div>
+    </header>
+    <main class="wrap"><slot /></main>
+    <footer class="site"><div class="wrap">© {new Date().getFullYear()} {site.title}</div></footer>
+  </body>
+</html>

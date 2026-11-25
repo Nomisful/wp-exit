@@ -1,0 +1,54 @@
+---
+// One route for every page, post, archive and blog listing. The URL comes
+// from each entry's `path` frontmatter, so old WordPress URLs are kept exactly.
+import { getCollection, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+
+export async function getStaticPaths() {
+  const all = [...(await getCollection('pages')), ...(await getCollection('posts')), ...(await getCollection('archives'))];
+  return all.map((entry) => ({
+    params: { path: entry.data.path === '/' ? undefined : entry.data.path.replace(/^\/+|\/+$/g, '') },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const listed = d.postPaths
+  ? (await getCollection('posts'))
+      .filter((p) => d.postPaths.includes(p.data.path))
+      .sort((a, b) => d.postPaths.indexOf(a.data.path) - d.postPaths.indexOf(b.data.path))
+  : [];
+const day = (s) => (s ? s.slice(0, 10) : '');
+---
+<Base data={d} collection={entry.collection}>
+  <article>
+    {d.kind !== 'home' && <h1>{d.title}</h1>}
+    {entry.collection === 'posts' && (
+      <p class="meta"><time datetime={day(d.date)}>{day(d.date)}</time>{d.author && ` · ${d.author}`}</p>
+    )}
+    <Content />
+    {listed.length > 0 && (
+      <ul class="post-list">
+        {listed.map((p) => (
+          <li><a href={p.data.path}>{p.data.title}</a> <time datetime={day(p.data.date)}>{day(p.data.date)}</time></li>
+        ))}
+      </ul>
+    )}
+    {(d.prevPath || d.nextPath) && (
+      <nav class="pager" aria-label="Pagination">
+        {d.prevPath ? <a href={d.prevPath}>← Newer</a> : <span />}
+        {d.nextPath ? <a href={d.nextPath}>Older →</a> : <span />}
+      </nav>
+    )}
+    {d.comments?.length > 0 && (
+      <section class="comments">
+        <h2>Comments</h2>
+        {d.comments.map((c) => (
+          <div class="comment"><strong>{c.author}</strong> <time datetime={day(c.date)}>{day(c.date)}</time><p>{c.content}</p></div>
+        ))}
+      </section>
+    )}
+  </article>
+</Base>

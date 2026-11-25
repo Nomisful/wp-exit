@@ -1,0 +1,10 @@
+._*
+.DS_Store
+node_modules/
+.wp-exit-work/
+*.local.json
+.claude-flow/
+.unlazy/
+GATES.md
+.unlazy-hook-state.json
+.swarm/

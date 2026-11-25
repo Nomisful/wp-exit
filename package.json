@@ -1,0 +1,18 @@
+{
+  "name": "wp-exit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Code skill that migrates a WordPress brochure site to Astro on Cloudflare Pages with an AI operating layer.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.11.2",
+    "node-html-parser": "^9.0.4",
+    "turndown": "^7.2.4"
+  }
+}
