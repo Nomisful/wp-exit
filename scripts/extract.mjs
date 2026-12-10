@@ -17,11 +17,12 @@ import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { parseWxr } from '../lib/wxr.mjs';
+import { parseWxr, INTERNAL_TYPES } from '../lib/wxr.mjs';
 import { parsePluginList, parseRedirectionCsv, parseGscCsv, parseSitemap, SITEMAP_CANDIDATES } from '../lib/sources.mjs';
 import { crawl, CrawlBlockedError, newCheckpoint, USER_AGENT } from '../lib/crawl.mjs';
 
-const SKIP_TYPES = new Set(['nav_menu_item', 'revision', 'wp_template', 'wp_template_part', 'wp_global_styles', 'wp_navigation', 'custom_css', 'customize_changeset', 'oembed_cache', 'user_request', 'wp_block']);
+const SKIP_TYPES = INTERNAL_TYPES;
+const SITEMAP_ATTEMPTS = 4;
 
 async function writeJsonAtomic(path, data) {
   const tmp = `${path}.tmp`;
@@ -41,15 +42,20 @@ export async function collectSitemapUrls(origin, { fetchImpl = fetch, sleep, rat
     const url = pending.shift();
     if (visited.has(url)) continue;
     visited.add(url);
-    await sleep(rateMs);
+    // Slow WordPress hosts often take 10s+ to build a sitemap: retry timeouts, network errors, 429 and 5xx.
     let res;
-    try {
-      res = await fetchImpl(url, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(15_000) });
-    } catch (e) {
-      log(`sitemap ${url}: ${e.message}`);
-      continue;
+    for (let attempt = 1; attempt <= SITEMAP_ATTEMPTS; attempt++) {
+      await sleep(attempt === 1 ? rateMs : 2000 * 2 ** (attempt - 2));
+      try {
+        res = await fetchImpl(url, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(60_000) });
+        if (res.status !== 429 && res.status < 500) break;
+        log(`sitemap ${url}: HTTP ${res.status} (attempt ${attempt}/${SITEMAP_ATTEMPTS})`);
+      } catch (e) {
+        res = null;
+        log(`sitemap ${url}: ${e.message} (attempt ${attempt}/${SITEMAP_ATTEMPTS})`);
+      }
     }
-    if (!res.ok) continue;
+    if (!res?.ok) continue;
     try {
       const { urls, sitemaps } = parseSitemap(await res.text());
       urls.forEach((u) => found.add(u));

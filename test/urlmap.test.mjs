@@ -138,6 +138,23 @@ describe('buildUrlMap', () => {
     assert.equal(m.pages.find((p) => p.path === '/news/').kind, 'blog');
   });
 
+  test('internal types never become pages; unknown custom types only when live', () => {
+    const f = fixture();
+    f.items.push(
+      item('30', 'elementor_library', '/?elementor_library=hero'),
+      item('31', 'popup', '/popup/newsletter/'),
+      item('32', 'portfolio', '/portfolio/site-a/'),
+      item('33', 'mystery_cpt', '/mystery-cpt/x/'),
+    );
+    f.urls.push(url('/portfolio/site-a/'), url('/popup/newsletter/'));
+    const m = buildUrlMap(f);
+    const paths = m.pages.map((p) => p.path);
+    assert.ok(paths.includes('/portfolio/site-a/'), 'public custom type crawled live becomes a page');
+    for (const p of ['/elementor_library=hero/', '/popup/newsletter/', '/mystery-cpt/x/']) assert.ok(!paths.includes(p), p);
+    assert.equal(matchEdge('/?p=30', m.edge), null, 'internal ids are not exposed via ?p=');
+    assert.equal(matchEdge('/?p=33', m.edge), null, 'unpublished-on-the-web custom types are not exposed');
+  });
+
   test('a redirect loop in the old site is an error, not an infinite loop', () => {
     const f = fixture();
     f.urls.push(url('/a/', { status: 301, location: '/b/', snapshot: undefined }), url('/b/', { status: 301, location: '/a/', snapshot: undefined }));

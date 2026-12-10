@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { runExtract, buildUrlSources } from '../scripts/extract.mjs';
+import { runExtract, buildUrlSources, collectSitemapUrls } from '../scripts/extract.mjs';
 
 const run = promisify(execFile);
 const fixture = fileURLToPath(new URL('./fixtures/sample-wxr.xml', import.meta.url));
@@ -61,6 +61,8 @@ test('buildUrlSources maps staging WXR links onto the live origin and merges sou
       { status: 'publish', type: 'page', path: '/about/', link: 'https://staging.test/about/' },
       { status: 'draft', type: 'post', path: '/?p=9', link: 'https://staging.test/?p=9' },
       { status: 'publish', type: 'nav_menu_item', path: '/x/', link: 'https://staging.test/x/' },
+      { status: 'publish', type: 'elementor_library', path: '/?elementor_library=hero', link: 'https://staging.test/?elementor_library=hero' },
+      { status: 'publish', type: 'popup', path: '/popup/p/', link: 'https://staging.test/popup/p/' },
     ],
     sitemapUrls: ['https://live.test/about/'],
     redirection: [{ source: '/old/', enabled: true, regex: false }, { source: '/r/(.*)', enabled: true, regex: true }],
@@ -103,4 +105,22 @@ test('CLI exits 2 when there are crawl gaps and 1 on missing args', async () => 
     '--out', join(work, 'out-cli'), '--rate-ms', '0'];
   await assert.rejects(run(process.execPath, args), (e) => e.code === 2 && /\/services\/\s+HTTP 403/.test(e.stderr));
   await assert.rejects(run(process.execPath, [script]), (e) => e.code === 1 && /Missing --wxr/.test(e.stderr));
+});
+
+test('sitemaps: retries a slow or failing server instead of giving up', async () => {
+  const calls = {};
+  const fetchImpl = async (url) => {
+    calls[url] = (calls[url] ?? 0) + 1;
+    if (url.endsWith('/wp-sitemap.xml')) {
+      if (calls[url] === 1) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      if (calls[url] === 2) return new Response('busy', { status: 503 });
+      return new Response('<urlset><url><loc>https://s.test/a/</loc></url></urlset>', { status: 200 });
+    }
+    return new Response('', { status: 404 });
+  };
+  const sleeps = [];
+  const urls = await collectSitemapUrls('https://s.test', { fetchImpl, sleep: async (ms) => { sleeps.push(ms); }, rateMs: 0 });
+  assert.deepEqual(urls, ['https://s.test/a/']);
+  assert.equal(calls['https://s.test/wp-sitemap.xml'], 3);
+  assert.equal(calls['https://s.test/sitemap.xml'], 1, '404 is a definite answer: not retried');
 });
