@@ -2,40 +2,234 @@
   "version": 1,
   "note": "v1 coverage is deliberately small: only what pilot sites need. Add entries by PR when a real site needs them.",
   "plugins": {
-    "wordpress-seo": { "outcome": "build-time", "target": "SEO head from crawled values + update-seo skill", "notes": "Yoast SEO" },
-    "seo-by-rank-math": { "outcome": "build-time", "target": "SEO head from crawled values + update-seo skill", "notes": "Rank Math" },
-    "all-in-one-seo-pack": { "outcome": "build-time", "target": "SEO head from crawled values + update-seo skill", "notes": "All in One SEO" },
-    "redirection": { "outcome": "build-time", "target": "_redirects + edge-rules.json + add-redirect skill", "notes": "Export its CSV at intake" },
-
-    "contact-form-7": { "outcome": "external-service", "target": "formspree", "notes": "Supported fields only; advanced tags become handoff-blocking TODOs" },
-    "wpforms-lite": { "outcome": "external-service", "target": "formspree", "notes": "Supported fields only" },
-    "wpforms": { "outcome": "external-service", "target": "formspree", "notes": "Supported fields only; conditional logic and uploads become TODOs" },
-
-    "classic-editor": { "outcome": "ai-skill", "target": "edit-page, new-post", "notes": "Editing moves to the owner skills" },
-
-    "wp-super-cache": { "outcome": "drop", "reason": "Static site on a CDN; page caching is built in" },
-    "w3-total-cache": { "outcome": "drop", "reason": "Static site on a CDN; page caching is built in" },
-    "litespeed-cache": { "outcome": "drop", "reason": "Static site on a CDN; page caching is built in" },
-    "wp-rocket": { "outcome": "drop", "reason": "Static site on a CDN; page caching is built in" },
-    "wp-fastest-cache": { "outcome": "drop", "reason": "Static site on a CDN; page caching is built in" },
-    "autoptimize": { "outcome": "drop", "reason": "Astro bundles and minifies at build time" },
-    "wordfence": { "outcome": "drop", "reason": "No PHP or login to protect on a static site" },
-    "better-wp-security": { "outcome": "drop", "reason": "No PHP or login to protect on a static site" },
-    "all-in-one-wp-security-and-firewall": { "outcome": "drop", "reason": "No PHP or login to protect on a static site" },
-    "limit-login-attempts-reloaded": { "outcome": "drop", "reason": "No login on a static site" },
-    "akismet": { "outcome": "drop", "reason": "Comments are closed; form spam is handled by Formspree" },
-    "updraftplus": { "outcome": "drop", "reason": "The git repository is the backup" },
-    "wp-mail-smtp": { "outcome": "drop", "reason": "No server-side mail; Formspree delivers form email" },
-
-    "woocommerce": { "outcome": "out-of-scope", "reason": "E-commerce is out of scope for v1" },
-    "easy-digital-downloads": { "outcome": "out-of-scope", "reason": "E-commerce is out of scope for v1" },
-    "memberpress": { "outcome": "out-of-scope", "reason": "Memberships are out of scope for v1" },
-    "paid-memberships-pro": { "outcome": "out-of-scope", "reason": "Memberships are out of scope for v1" },
-    "sfwd-lms": { "outcome": "out-of-scope", "reason": "LMS (LearnDash) is out of scope for v1" },
-    "lifterlms": { "outcome": "out-of-scope", "reason": "LMS is out of scope for v1" },
-    "tutor": { "outcome": "out-of-scope", "reason": "LMS is out of scope for v1" },
-    "sitepress-multilingual-cms": { "outcome": "out-of-scope", "reason": "Multilingual (WPML) is out of scope for v1" },
-    "polylang": { "outcome": "out-of-scope", "reason": "Multilingual is out of scope for v1" },
-    "translatepress-multilingual": { "outcome": "out-of-scope", "reason": "Multilingual is out of scope for v1" }
+    "wordpress-seo": {
+      "outcome": "build-time",
+      "target": "SEO head from crawled values + update-seo skill",
+      "notes": "Yoast SEO",
+      "names": [
+        "Yoast SEO"
+      ]
+    },
+    "seo-by-rank-math": {
+      "outcome": "build-time",
+      "target": "SEO head from crawled values + update-seo skill",
+      "notes": "Rank Math",
+      "names": [
+        "Rank Math SEO",
+        "Rank Math"
+      ]
+    },
+    "all-in-one-seo-pack": {
+      "outcome": "build-time",
+      "target": "SEO head from crawled values + update-seo skill",
+      "notes": "All in One SEO",
+      "names": [
+        "All in One SEO",
+        "All in One SEO Pack"
+      ]
+    },
+    "redirection": {
+      "outcome": "build-time",
+      "target": "_redirects + edge-rules.json + add-redirect skill",
+      "notes": "Export its CSV at intake",
+      "names": [
+        "Redirection"
+      ]
+    },
+    "contact-form-7": {
+      "outcome": "external-service",
+      "target": "formspree",
+      "notes": "Supported fields only; advanced tags become handoff-blocking TODOs",
+      "names": [
+        "Contact Form 7"
+      ]
+    },
+    "wpforms-lite": {
+      "outcome": "external-service",
+      "target": "formspree",
+      "notes": "Supported fields only",
+      "names": [
+        "WPForms Lite"
+      ]
+    },
+    "wpforms": {
+      "outcome": "external-service",
+      "target": "formspree",
+      "notes": "Supported fields only; conditional logic and uploads become TODOs",
+      "names": [
+        "WPForms"
+      ]
+    },
+    "classic-editor": {
+      "outcome": "ai-skill",
+      "target": "edit-page, new-post",
+      "notes": "Editing moves to the owner skills",
+      "names": [
+        "Classic Editor"
+      ]
+    },
+    "wp-super-cache": {
+      "outcome": "drop",
+      "reason": "Static site on a CDN; page caching is built in",
+      "names": [
+        "WP Super Cache"
+      ]
+    },
+    "w3-total-cache": {
+      "outcome": "drop",
+      "reason": "Static site on a CDN; page caching is built in",
+      "names": [
+        "W3 Total Cache"
+      ]
+    },
+    "litespeed-cache": {
+      "outcome": "drop",
+      "reason": "Static site on a CDN; page caching is built in",
+      "names": [
+        "LiteSpeed Cache"
+      ]
+    },
+    "wp-rocket": {
+      "outcome": "drop",
+      "reason": "Static site on a CDN; page caching is built in",
+      "names": [
+        "WP Rocket"
+      ]
+    },
+    "wp-fastest-cache": {
+      "outcome": "drop",
+      "reason": "Static site on a CDN; page caching is built in",
+      "names": [
+        "WP Fastest Cache"
+      ]
+    },
+    "autoptimize": {
+      "outcome": "drop",
+      "reason": "Astro bundles and minifies at build time",
+      "names": [
+        "Autoptimize"
+      ]
+    },
+    "wordfence": {
+      "outcome": "drop",
+      "reason": "No PHP or login to protect on a static site",
+      "names": [
+        "Wordfence Security"
+      ]
+    },
+    "better-wp-security": {
+      "outcome": "drop",
+      "reason": "No PHP or login to protect on a static site",
+      "names": [
+        "Solid Security",
+        "iThemes Security"
+      ]
+    },
+    "all-in-one-wp-security-and-firewall": {
+      "outcome": "drop",
+      "reason": "No PHP or login to protect on a static site",
+      "names": [
+        "All In One WP Security"
+      ]
+    },
+    "limit-login-attempts-reloaded": {
+      "outcome": "drop",
+      "reason": "No login on a static site",
+      "names": [
+        "Limit Login Attempts Reloaded"
+      ]
+    },
+    "akismet": {
+      "outcome": "drop",
+      "reason": "Comments are closed; form spam is handled by Formspree",
+      "names": [
+        "Akismet Anti-spam: Spam Protection",
+        "Akismet Anti-Spam"
+      ]
+    },
+    "updraftplus": {
+      "outcome": "drop",
+      "reason": "The git repository is the backup",
+      "names": [
+        "UpdraftPlus - Backup/Restore"
+      ]
+    },
+    "wp-mail-smtp": {
+      "outcome": "drop",
+      "reason": "No server-side mail; Formspree delivers form email",
+      "names": [
+        "WP Mail SMTP"
+      ]
+    },
+    "woocommerce": {
+      "outcome": "out-of-scope",
+      "reason": "E-commerce is out of scope for v1",
+      "names": [
+        "WooCommerce"
+      ]
+    },
+    "easy-digital-downloads": {
+      "outcome": "out-of-scope",
+      "reason": "E-commerce is out of scope for v1",
+      "names": [
+        "Easy Digital Downloads"
+      ]
+    },
+    "memberpress": {
+      "outcome": "out-of-scope",
+      "reason": "Memberships are out of scope for v1",
+      "names": [
+        "MemberPress"
+      ]
+    },
+    "paid-memberships-pro": {
+      "outcome": "out-of-scope",
+      "reason": "Memberships are out of scope for v1",
+      "names": [
+        "Paid Memberships Pro"
+      ]
+    },
+    "sfwd-lms": {
+      "outcome": "out-of-scope",
+      "reason": "LMS (LearnDash) is out of scope for v1",
+      "names": [
+        "LearnDash LMS"
+      ]
+    },
+    "lifterlms": {
+      "outcome": "out-of-scope",
+      "reason": "LMS is out of scope for v1",
+      "names": [
+        "LifterLMS"
+      ]
+    },
+    "tutor": {
+      "outcome": "out-of-scope",
+      "reason": "LMS is out of scope for v1",
+      "names": [
+        "Tutor LMS"
+      ]
+    },
+    "sitepress-multilingual-cms": {
+      "outcome": "out-of-scope",
+      "reason": "Multilingual (WPML) is out of scope for v1",
+      "names": [
+        "WPML Multilingual CMS"
+      ]
+    },
+    "polylang": {
+      "outcome": "out-of-scope",
+      "reason": "Multilingual is out of scope for v1",
+      "names": [
+        "Polylang"
+      ]
+    },
+    "translatepress-multilingual": {
+      "outcome": "out-of-scope",
+      "reason": "Multilingual is out of scope for v1",
+      "names": [
+        "TranslatePress - Multilingual"
+      ]
+    }
   }
 }

@@ -74,6 +74,27 @@ describe('sources', () => {
     ]);
   });
 
+  test('plugin list: WordPress Site Health "Copy site info" text', () => {
+    const text = [
+      '### wp-active-theme ###', 'name: Phlox Pro Child', '',
+      '### wp-plugins-active (3) ###', '',
+      'All in One SEO: version: 5.0.6.2, author: All in One SEO Team, Auto-updates enabled',
+      'Web Domain Checker: author: (undefined), version: 1.0.1, Auto-updates enabled',
+      ' WP Google Search: version: 1.1.0, author: WebshopLogic, Auto-updates enabled',
+      'Popup Builder - Create highly converting, mobile friendly marketing popups.: version: 4.4.6, author: X',
+      '', '### wp-plugins-inactive (1) ###', '',
+      'Wordfence Security: version: 9.2.1, author: Wordfence, Auto-updates enabled',
+      '', '### wp-media ###', 'image_editor: WP_Image_Editor_GD',
+    ].join('\n');
+    assert.deepEqual(parsePluginList(text), [
+      { slug: 'all-in-one-seo', name: 'All in One SEO', status: 'active', version: '5.0.6.2' },
+      { slug: 'web-domain-checker', name: 'Web Domain Checker', status: 'active', version: '1.0.1' },
+      { slug: 'wp-google-search', name: 'WP Google Search', status: 'active', version: '1.1.0' },
+      { slug: 'popup-builder-create-highly-converting-mobile-friendly-marketing-popups', name: 'Popup Builder - Create highly converting, mobile friendly marketing popups.', status: 'active', version: '4.4.6' },
+      { slug: 'wordfence-security', name: 'Wordfence Security', status: 'inactive', version: '9.2.1' },
+    ]);
+  });
+
   test('Redirection CSV by header name, including regex and disabled rows', () => {
     const csv = 'source,target,regex,code,type,hits,title,status\n/old/,/new/,0,301,url,5,,enabled\n/cat/(.*),/blog/$1,1,301,url,0,,enabled\n/off/,/x/,0,302,url,0,,disabled\n';
     const rules = parseRedirectionCsv(csv);

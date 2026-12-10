@@ -39,6 +39,14 @@ describe('classify', () => {
     assert.deepEqual(plan.counts, { 'build-time': 1, 'external-service': 1, drop: 1 });
   });
 
+  test('Site Health plugins match the map by display name', () => {
+    const plan = classify(inventory([
+      { slug: 'all-in-one-seo', name: 'All in One SEO', status: 'active', version: '5' },
+      { slug: 'contact-form-7', name: 'Contact Form 7', status: 'active', version: '6' },
+    ]), realMap);
+    assert.deepEqual(plan.plugins.map((x) => `${x.slug}:${x.outcome}`), ['all-in-one-seo:build-time', 'contact-form-7:external-service']);
+  });
+
   test('inactive and drop-in plugins are dropped with a reason, never unknown', () => {
     const plan = classify(inventory([p('mystery', 'inactive'), p('advanced-cache.php', 'dropin')]), realMap);
     assert.equal(plan.status, 'ready');
