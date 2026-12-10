@@ -76,7 +76,7 @@ node scripts/verify.mjs --against origin/main               # baseline never los
 
 | Script | Codes |
 |---|---|
-| `extract` | 0 done, 2 crawl gaps (they block handoff), 3 paused by a firewall (allowlist the crawler, then re-run to resume), 1 error |
+| `extract` | 0 done, 2 crawl gaps (they block handoff), 3 paused: blocked by a firewall or the site stopped answering (fix it, then re-run to resume), 1 error |
 | `classify` | 0 ready, 5 paused on unknown plugins, 4 aborted (out of scope), 1 error |
 | `generate` | 0 generated (see `generate-report.json` for blocking TODOs), 1 error |
 | `verify` | 0 clean, 1 any failure |

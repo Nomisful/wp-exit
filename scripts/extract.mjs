@@ -8,7 +8,7 @@
 //     [--out .wp-exit-work] [--rate-ms 1000] [--max-pages 5000]
 //
 // Exit codes: 0 done, 2 done with crawl gaps (handoff blocked until resolved),
-// 3 paused by a firewall (allowlist, then re-run to resume), 1 error.
+// 3 paused: blocked by a firewall or the site stopped answering (fix, then re-run to resume), 1 error.
 //
 // Client data stays in --out, which must live outside any committed repo path.
 
@@ -19,7 +19,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { parseWxr, INTERNAL_TYPES } from '../lib/wxr.mjs';
 import { parsePluginList, parseRedirectionCsv, parseGscCsv, parseSitemap, SITEMAP_CANDIDATES } from '../lib/sources.mjs';
-import { crawl, CrawlBlockedError, newCheckpoint, USER_AGENT } from '../lib/crawl.mjs';
+import { crawl, CrawlBlockedError, CrawlUnreachableError, newCheckpoint, USER_AGENT } from '../lib/crawl.mjs';
 
 const SKIP_TYPES = INTERNAL_TYPES;
 const SITEMAP_ATTEMPTS = 4;
@@ -191,7 +191,7 @@ async function main() {
       process.exit(2);
     }
   } catch (e) {
-    if (e instanceof CrawlBlockedError) {
+    if (e instanceof CrawlBlockedError || e instanceof CrawlUnreachableError) {
       console.error(e.message);
       process.exit(3);
     }

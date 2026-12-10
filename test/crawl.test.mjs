@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { crawl, CrawlBlockedError, retryAfterMs, newCheckpoint, USER_AGENT } from '../lib/crawl.mjs';
+import { crawl, CrawlBlockedError, CrawlUnreachableError, retryAfterMs, newCheckpoint, USER_AGENT } from '../lib/crawl.mjs';
 
 const ORIGIN = 'https://site.test';
 const html = (body, head = '') => `<html><head>${head}</head><body>${body}</body></html>`;
@@ -102,6 +102,26 @@ describe('crawl', () => {
     const last = saved.at(-1);
     assert.equal(Object.keys(last.done).length, 2, 'two URLs finished before the pause');
     assert.equal(last.queue[0], urls[2], 'the blocked URL is first in line on resume');
+  });
+
+  test('a server that stops answering pauses the crawl instead of marking everything a gap', async () => {
+    const urls = [1, 2, 3, 4, 5, 6].map((i) => `${ORIGIN}/n${i}/`);
+    const h = harness({ [urls[0]]: [{ status: 200, body: html('') }], ...Object.fromEntries(urls.slice(1).map((u) => [u, ['network']])) });
+    const saved = [];
+    await assert.rejects(
+      run(h, { urls, rateMs: 0, retries: 1, unreachableThreshold: 3, discover: false, onCheckpoint: async (cp) => saved.push(structuredClone(cp)) }),
+      (err) => err instanceof CrawlUnreachableError && /not answering/.test(err.message),
+    );
+    const last = saved.at(-1);
+    assert.equal(Object.values(last.done).filter((r) => r.gap).length, 2, 'only the failures before the pause are recorded');
+    assert.equal(last.queue[0], urls[3], 'the URL that tripped the pause is first in line on resume');
+  });
+
+  test('one flaky URL among good ones does not pause the crawl', async () => {
+    const urls = [1, 2, 3].map((i) => `${ORIGIN}/f${i}/`);
+    const h = harness({ [urls[0]]: ['network'], [urls[1]]: [{ status: 200, body: html('') }], [urls[2]]: ['network'] });
+    const { gaps } = await run(h, { urls, rateMs: 0, retries: 0, unreachableThreshold: 2, discover: false });
+    assert.equal(gaps.length, 2);
   });
 
   test('resume: skips finished URLs and retries earlier gaps first', async () => {
