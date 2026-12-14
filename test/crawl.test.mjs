@@ -23,6 +23,11 @@ function harness(routes) {
       served.set(url, i + 1);
       const r = script[Math.min(i, script.length - 1)];
       if (r === 'network') throw new TypeError('fetch failed');
+      if (r === 'body-timeout') {
+        const res = new Response(null, { status: 200, headers: { 'content-type': 'text/html' } });
+        res.text = async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); };
+        return res;
+      }
       return new Response(r.body ?? null, {
         status: r.status,
         headers: { 'content-type': 'text/html', ...(r.headers ?? {}) },
@@ -34,6 +39,13 @@ function harness(routes) {
 const run = (h, opts) => crawl({ origin: ORIGIN, fetchImpl: h.fetchImpl, sleep: h.sleep, now: h.now, baseBackoffMs: 100, ...opts });
 
 describe('crawl', () => {
+  test('a timeout while reading the body is retried, not thrown', async () => {
+    const h = harness({ [`${ORIGIN}/slow/`]: ['body-timeout', { status: 200, body: html('', '<title>Slow</title>') }] });
+    const { results } = await run(h, { urls: [`${ORIGIN}/slow/`], discover: false });
+    assert.equal(results[`${ORIGIN}/slow/`].status, 200);
+    assert.equal(results[`${ORIGIN}/slow/`].attempts, 2);
+  });
+
   test('snapshots HTML pages, sends the UA, never follows redirects', async () => {
     const h = harness({
       [`${ORIGIN}/a/`]: [{ status: 200, body: html('', '<title>A</title>') }],
