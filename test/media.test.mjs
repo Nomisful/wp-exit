@@ -54,3 +54,22 @@ test('downloadMedia: reuseDir copies files an earlier run already has; only miss
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('downloadMedia: concurrency runs downloads in parallel and keeps results sorted', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'wpx-media-'));
+  try {
+    let inFlight = 0, peak = 0;
+    const fetchImpl = async () => {
+      inFlight++; peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight--;
+      return new Response('x', { status: 200 });
+    };
+    const paths = ['d', 'c', 'b', 'a', 'e', 'f'].map((n) => `/wp-content/uploads/${n}.jpg`);
+    const r = await downloadMedia({ paths, origin: 'https://s.test', publicDir: join(dir, 'p'), oversizeDir: join(dir, 'r'), fetchImpl, rateMs: 0, concurrency: 3 });
+    assert.equal(peak, 3);
+    assert.deepEqual(r.downloaded.map((d) => d.path), [...paths].sort());
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
