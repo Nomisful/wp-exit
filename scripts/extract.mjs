@@ -93,6 +93,17 @@ export function buildUrlSources({ origin, items, sitemapUrls = [], redirection =
   return sources;
 }
 
+// A checkpoint written before INTERNAL_TYPES existed still holds those URLs; matched by
+// path so staging-host WXR links still match the live-origin checkpoint URLs.
+export function pruneInternal(checkpoint, items) {
+  const internal = new Set(items.filter((it) => SKIP_TYPES.has(it.type) && it.path).map((it) => it.path));
+  const isInternal = (u) => { const x = new URL(u); return internal.has(x.pathname + x.search); };
+  const before = checkpoint.queue.length + Object.keys(checkpoint.done).length;
+  checkpoint.queue = checkpoint.queue.filter((u) => !isInternal(u));
+  for (const u of Object.keys(checkpoint.done)) if (isInternal(u)) delete checkpoint.done[u];
+  return before - checkpoint.queue.length - Object.keys(checkpoint.done).length;
+}
+
 export async function runExtract(opts, deps = {}) {
   const {
     fetchImpl = globalThis.fetch,
@@ -118,6 +129,8 @@ export async function runExtract(opts, deps = {}) {
 
   const checkpointPath = join(outDir, 'crawl-checkpoint.json');
   const checkpoint = (await readJson(checkpointPath)) ?? newCheckpoint();
+  const pruned = pruneInternal(checkpoint, wxr.items);
+  if (pruned) log(`Checkpoint: dropped ${pruned} internal-type URLs saved by an older run`);
   const resumed = Object.keys(checkpoint.done).length > 0;
   if (resumed) log(`Resuming crawl: ${Object.keys(checkpoint.done).length} URLs already done`);
 

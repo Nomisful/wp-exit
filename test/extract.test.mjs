@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { runExtract, buildUrlSources, collectSitemapUrls } from '../scripts/extract.mjs';
+import { runExtract, buildUrlSources, collectSitemapUrls, pruneInternal } from '../scripts/extract.mjs';
 
 const run = promisify(execFile);
 const fixture = fileURLToPath(new URL('./fixtures/sample-wxr.xml', import.meta.url));
@@ -123,4 +123,21 @@ test('sitemaps: retries a slow or failing server instead of giving up', async ()
   assert.deepEqual(urls, ['https://s.test/a/']);
   assert.equal(calls['https://s.test/wp-sitemap.xml'], 3);
   assert.equal(calls['https://s.test/sitemap.xml'], 1, '404 is a definite answer: not retried');
+});
+
+test('resume: drops internal-type URLs left in an older checkpoint', () => {
+  const checkpoint = {
+    version: 1,
+    queue: ['https://s.test/?elementor_library=hero', 'https://s.test/about/', 'https://s.test/popup/p/'],
+    done: { 'https://s.test/?elementor_library=kit': { status: 200 }, 'https://s.test/': { status: 200 } },
+  };
+  const items = [
+    { type: 'elementor_library', path: '/?elementor_library=hero' },
+    { type: 'elementor_library', path: '/?elementor_library=kit' },
+    { type: 'popup', path: '/popup/p/' },
+    { type: 'page', path: '/about/' },
+  ];
+  assert.equal(pruneInternal(checkpoint, items), 3);
+  assert.deepEqual(checkpoint.queue, ['https://s.test/about/']);
+  assert.deepEqual(Object.keys(checkpoint.done), ['https://s.test/']);
 });
