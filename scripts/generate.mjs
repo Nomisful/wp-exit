@@ -3,6 +3,7 @@
 //
 //   node scripts/generate.mjs --out ../client-site [--work .wp-exit-work]
 //     [--r2-public-base https://media.example.com --r2-bucket client-media] [--force]
+//     [--reuse-media <earlier site>/public]  copy media already downloaded instead of fetching it again
 //
 // Deterministic: everything that affects URLs or SEO is decided here, not by
 // the model. Claude's judgment steps (content cleanup, component choice,
@@ -171,6 +172,7 @@ export async function runGenerate(opts, deps = {}) {
   const media = await downloadMedia({
     paths: [...mediaPaths].sort(), origin: inventory.origin, publicDir: join(out, 'public'),
     oversizeDir: join(work, 'r2-staging'), fetchImpl, ...(sleep ? { sleep } : {}), rateMs: opts.mediaRateMs ?? 250, log,
+    ...(opts.reuseMedia ? { reuseDir: resolve(opts.reuseMedia) } : {}),
     ...(opts.mediaLimits ? { limits: opts.mediaLimits } : {}), // tests only
   });
   media.failed.forEach((f) => todos.push({ path: f.path, blocking: true, msg: `media download failed (${f.error})` }));
@@ -266,13 +268,14 @@ async function main() {
       out: { type: 'string' },
       'r2-public-base': { type: 'string' },
       'r2-bucket': { type: 'string' },
+      'reuse-media': { type: 'string' },
       force: { type: 'boolean', default: false },
     },
   });
   if (!values.out) { console.error('Missing --out <site dir>. Usage: node scripts/generate.mjs --out ../client-site'); process.exit(1); }
   try {
     const r = await runGenerate({ work: values.work, out: values.out, force: values.force,
-      r2PublicBase: values['r2-public-base'], r2Bucket: values['r2-bucket'] });
+      r2PublicBase: values['r2-public-base'], r2Bucket: values['r2-bucket'], reuseMedia: values['reuse-media'] });
     console.error(`Generated ${r.siteDir}: ${r.counts.pages} pages, ${r.counts.posts} posts, ${r.counts.archives} listings, ` +
       `${r.counts.redirects} redirects, ${r.counts.baselineEntries} protected URLs, ${r.counts.mediaFiles} media files.`);
     if (r.r2.length) { console.error('Upload oversized files to R2:'); r.r2.forEach((x) => console.error(`  ${x.command}`)); }

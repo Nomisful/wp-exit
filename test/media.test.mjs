@@ -32,3 +32,25 @@ test('downloadMedia: a timeout mid-body retries; persistent failure is reported,
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('downloadMedia: reuseDir copies files an earlier run already has; only missing ones are fetched', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'wpx-media-'));
+  try {
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    await mkdir(join(dir, 'old/wp-content/uploads'), { recursive: true });
+    await writeFile(join(dir, 'old/wp-content/uploads/have.jpg'), 'cached');
+    await writeFile(join(dir, 'old/wp-content/uploads/empty.jpg'), '');
+    const fetched = [];
+    const fetchImpl = async (url) => { fetched.push(new URL(url).pathname); return new Response('fresh', { status: 200 }); };
+    const r = await downloadMedia({
+      paths: ['/wp-content/uploads/have.jpg', '/wp-content/uploads/empty.jpg', '/wp-content/uploads/new.jpg'],
+      origin: 'https://s.test', publicDir: join(dir, 'public'), oversizeDir: join(dir, 'r2'),
+      reuseDir: join(dir, 'old'), fetchImpl, sleep: async () => {}, rateMs: 0,
+    });
+    assert.deepEqual(fetched, ['/wp-content/uploads/empty.jpg', '/wp-content/uploads/new.jpg']);
+    assert.equal(await readFile(join(dir, 'public/wp-content/uploads/have.jpg'), 'utf8'), 'cached');
+    assert.equal(r.downloaded.length, 3);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
