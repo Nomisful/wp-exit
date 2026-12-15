@@ -2,6 +2,7 @@ name: test
 on:
   push:
   pull_request:
+  workflow_dispatch: # rerun by hand: gh workflow run test.yml
 permissions:
   contents: read
 jobs:
