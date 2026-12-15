@@ -26,6 +26,7 @@ WordPress export + plugin list + live site
 | `scripts/classify.mjs`: every plugin gets exactly one outcome | done |
 | `scripts/generate.mjs`: Astro site, media, redirects, baseline | done |
 | `scripts/verify.mjs`: static, live and baseline-integrity checks | done |
+| `scripts/fidelity.mjs`: optional pixel-faithful copy of page-builder themes | done |
 
 **Not built yet:**
 
@@ -65,6 +66,12 @@ node scripts/classify.mjs --decide jetpack=drop --reason "stats only"
 # 3. Generate the Astro site repo
 node scripts/generate.mjs --work .wp-exit-work --out ../client-site \
   [--r2-public-base https://media.example.com --r2-bucket client-media]
+
+# 3b. Optional: keep each page's rendered WordPress HTML (theme, Elementor layout,
+#     animations) instead of the plain theme. Rerun after every generate.
+#     Config (trackers, Formspree ID, contact buttons, extra pages/redirects) is
+#     documented at the top of the script; keep it in the work folder.
+node scripts/fidelity.mjs --work .wp-exit-work --out ../client-site [--config fidelity.json]
 
 # 4. Verify (also runs automatically inside the site's `npm run build`)
 node scripts/verify.mjs --static dist --mode parity        # built files vs. old WordPress SEO

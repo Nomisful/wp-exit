@@ -3,18 +3,29 @@
 // from each entry's `path` frontmatter, so old WordPress URLs are kept exactly.
 import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
+// Pages migrated from WordPress keep their rendered HTML (theme, Elementor layout and
+// animations) in src/snapshots/<path>.html; edit that file to change such a page.
+const snapshots = import.meta.glob('../snapshots/**/*.html', { query: '?raw', import: 'default', eager: true });
 
 export async function getStaticPaths() {
   const all = [...(await getCollection('pages')), ...(await getCollection('posts')), ...(await getCollection('archives'))];
-  return all.map((entry) => ({
+  const paths = all.map((entry) => ({
     params: { path: entry.data.path === '/' ? undefined : entry.data.path.replace(/^\/+|\/+$/g, '') },
     props: { entry },
   }));
+  const have = new Set(paths.map((p) => p.params.path ?? ''));
+  for (const f of Object.keys(import.meta.glob('../snapshots/**/*.html'))) {
+    const key = f.slice('../snapshots/'.length, -'.html'.length);
+    const path = key === 'index' ? '' : key;
+    if (!have.has(path)) paths.push({ params: { path: path || undefined }, props: { snapshotOnly: key } });
+  }
+  return paths;
 }
 
-const { entry } = Astro.props;
-const { Content } = await render(entry);
-const d = entry.data;
+const { entry, snapshotOnly } = Astro.props;
+const { Content } = entry ? await render(entry) : {};
+const d = entry?.data ?? { path: `/${snapshotOnly}/` };
+const snapshot = snapshots[`../snapshots/${d.path === '/' ? 'index' : d.path.replace(/^\/+|\/+$/g, '')}.html`];
 const listed = d.postPaths
   ? (await getCollection('posts'))
       .filter((p) => d.postPaths.includes(p.data.path))
@@ -22,6 +33,7 @@ const listed = d.postPaths
   : [];
 const day = (s) => (s ? s.slice(0, 10) : '');
 ---
+{snapshot ? <Fragment set:html={snapshot} /> : (
 <Base data={d} collection={entry.collection}>
   <article>
     {d.kind !== 'home' && <h1>{d.title}</h1>}
@@ -52,3 +64,4 @@ const day = (s) => (s ? s.slice(0, 10) : '');
     )}
   </article>
 </Base>
+)}
