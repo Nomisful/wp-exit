@@ -169,7 +169,16 @@ if (consent) {
     .replace('__POLICY__', JSON.stringify(config.cookiePolicy ?? ''));
   await writeFile(join(SITE, 'public', 'consent.js'), js);
 }
-if (domainForm) await copyTree(join(TEMPLATE, 'functions'), join(SITE, 'functions'));
+if (domainForm) {
+  await copyTree(join(TEMPLATE, 'functions'), join(SITE, 'functions'));
+  // Pages only runs Functions on paths listed in _routes.json; without this /api/domain-check is a static 404.
+  const rf = join(SITE, 'public', '_routes.json');
+  const routes = existsSync(rf) ? JSON.parse(await readFile(rf, 'utf8')) : { version: 1, include: [], exclude: [] };
+  if (!routes.include.includes('/api/*')) {
+    routes.include = [...routes.include, '/api/*'].sort();
+    await writeFile(rf, JSON.stringify(routes, null, 2) + '\n');
+  }
+}
 if (config.siteAssets) await copyTree(resolve(dirname(configFile), config.siteAssets), SITE);
 
 await writeFile(join(WORK, 'fidelity-report.json'), JSON.stringify({ pages: pages.length, assets: done.size, failed }, null, 2));
