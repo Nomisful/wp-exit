@@ -7,17 +7,13 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: ['20', '22', '24']
+    # Self-hosted on the owner's Mac (GitHub-hosted minutes are unavailable on this account).
+    # Uses the Node installed there; start the runner with run.sh in its folder.
+    runs-on: [self-hosted, wp-exit]
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # verify --against needs history
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
+      - run: node --version
       - run: npm ci
       - run: npm test
