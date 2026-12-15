@@ -12,7 +12,7 @@
 //
 // Modes can be combined. Exit code 1 on any failure.
 
-import { readFile, access } from 'node:fs/promises';
+import { readFile, access, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -35,6 +35,7 @@ async function readText(path, fallback) {
 }
 
 const exists = (p) => access(p).then(() => true, () => false);
+const isFile = (p) => stat(p).then((s) => s.isFile(), () => false);
 
 export async function htmlFileFor(dist, path) {
   const clean = decodeURIComponent(path);
@@ -90,6 +91,11 @@ export async function runStatic({ dist, baseline, edge, mode = 'guard' }) {
         : routes.include.some((r) => routeMatches(r, stripTrailingSlash(entry.path)) || routeMatches(r, entry.path));
       if (!routed) fail(entry.path, '410 entry is not routed to the middleware in _routes.json');
     }
+    if (entry.outcome === MOVED && !/^https?:\/\//.test(entry.target)) {
+      // A 301 to a file or page the build does not contain lands on a 404 (or a host's fallback page).
+      const t = entry.target.split(/[?#]/)[0];
+      if (!(await htmlFileFor(dist, t)) && !(await isFile(join(dist, decodeURIComponent(t))))) fail(entry.path, `redirect target ${t} is not in the build`);
+    }
     if (entry.outcome !== OK) continue;
     if (entry.path.includes('?')) { fail(entry.path, '200 entries cannot carry a query string'); continue; }
     const file = await htmlFileFor(dist, entry.path);
@@ -104,7 +110,10 @@ export async function runStatic({ dist, baseline, edge, mode = 'guard' }) {
 // ---------------------------------------------------------------------------
 
 async function get(fetchImpl, url) {
-  return fetchImpl(url, { redirect: 'manual', headers: { 'user-agent': UA }, signal: AbortSignal.timeout(15_000) });
+  const res = await fetchImpl(url, { redirect: 'manual', headers: { 'user-agent': UA }, signal: AbortSignal.timeout(15_000) });
+  // Always read the body: an unread body on a connection the server closes crashes Node's fetch (undici).
+  const body = await res.text();
+  return { status: res.status, headers: res.headers, text: async () => body };
 }
 
 function locationPath(res, base) {

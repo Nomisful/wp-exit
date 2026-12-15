@@ -1,0 +1,12 @@
+---
+// Not-found page. Without it Cloudflare Pages answers every missing URL with the home
+// page and status 200, which hides broken links and missing files.
+import Base from '../layouts/Base.astro';
+const data = { path: '/404/', title: 'Page not found', seo: { title: 'Page not found', robots: 'noindex' } };
+---
+<Base data={data} collection="pages">
+  <article>
+    <h1>Page not found</h1>
+    <p>This page does not exist or has moved. <a href="/">Go to the home page</a>.</p>
+  </article>
+</Base>

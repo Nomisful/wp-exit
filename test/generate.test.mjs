@@ -64,6 +64,9 @@ describe('runGenerate', () => {
           content: '<p>Turn it off.</p>[contact-form-7 id="5"][slider id=1]', date: '2023-03-01 00:00:00', modified: '2023-03-02 00:00:00',
           parent: '0', menuOrder: 0, author: 'Sam', terms: [], builder: null,
           comments: [{ id: '100', parent: '0', author: 'Jo', date: '2023-03-05 12:00:00', content: 'Thanks' }] },
+        { id: '6', type: 'attachment', status: 'inherit', slug: 'logo-png', title: 'logo', path: '/logo-png/', link: 'https://staging.test/logo-png/',
+          content: '', date: '2020-02-01 00:00:00', modified: '', parent: '0', menuOrder: 0, author: 'Sam', terms: [], builder: null, comments: [],
+          attachmentUrl: 'https://staging.test/wp-content/uploads/2020/02/logo.png' },
       ],
       urls: [
         { url: `${origin}/`, path: '/', status: 200, snapshot: snap('Sunrise Plumbing', { jsonld: [{ '@graph': [{ '@type': 'WebSite', potentialAction: { '@type': 'SearchAction' } }, { '@type': 'Plumber', name: 'Sunrise' }] }], jsonldTypes: ['Plumber', 'WebSite'] }), htmlFile: 'html/home.html', sources: ['sitemap'] },
@@ -71,6 +74,7 @@ describe('runGenerate', () => {
         { url: `${origin}/services/`, path: '/services/', status: 200, snapshot: snap('Services | Sunrise', { canonical: `${origin}/services/` }), htmlFile: 'html/services.html', sources: ['wxr'] },
         { url: `${origin}/leaky-tap/`, path: '/leaky-tap/', status: 200, snapshot: snap('Leaky Tap | Sunrise', { canonical: `${origin}/leaky-tap/` }), sources: ['wxr'] },
         { url: `${origin}/old/`, path: '/old/', status: 301, location: '/about/', sources: ['redirection'] },
+        { url: `${origin}/logo-png/`, path: '/logo-png/', status: 200, snapshot: snap('logo'), sources: ['wxr'] },
       ],
       redirection: [],
       plugins: [{ slug: 'contact-form-7', status: 'active', version: '5' }],
@@ -86,6 +90,7 @@ describe('runGenerate', () => {
       const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       if (path === '/wp-content/uploads/2020/01/van.jpg') { res.writeHead(200); return res.end(Buffer.alloc(100, 1)); }
       if (path === '/wp-content/uploads/2020/01/van-300x200.jpg') { res.writeHead(200); return res.end(Buffer.alloc(50, 2)); }
+      if (path === '/wp-content/uploads/2020/02/logo.png') { res.writeHead(200); return res.end(Buffer.alloc(30, 4)); }
       if (path === '/wp-content/uploads/big.mp4') { res.writeHead(200); return res.end(Buffer.alloc(5000, 3)); }
       res.writeHead(404); res.end();
     });
@@ -148,6 +153,8 @@ describe('runGenerate', () => {
     assert.equal((await readFile(join(out, 'public/wp-content/uploads/2020/01/van.jpg'))).length, 100);
     await readFile(join(out, 'public/wp-content/uploads/2020/01/van-300x200.jpg'));
     await assert.rejects(readFile(join(out, 'public/wp-content/uploads/big.mp4')));
+    // A file only a redirect points at (attachment page, ?p=6) ships too.
+    assert.equal((await readFile(join(out, 'public/wp-content/uploads/2020/02/logo.png'))).length, 30);
     assert.equal((await readFile(join(work, 'r2-staging/wp-content/uploads/big.mp4'))).length, 5000);
     assert.equal(r.r2[0].url, 'https://media.sunrise.test/wp-content/uploads/big.mp4');
     assert.match(r.r2[0].command, /wrangler r2 object put sunrise-media\/wp-content\/uploads\/big\.mp4/);

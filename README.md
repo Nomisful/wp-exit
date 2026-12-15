@@ -27,6 +27,7 @@ WordPress export + plugin list + live site
 | `scripts/generate.mjs`: Astro site, media, redirects, baseline | done |
 | `scripts/verify.mjs`: static, live and baseline-integrity checks | done |
 | `scripts/fidelity.mjs`: optional pixel-faithful copy of page-builder themes | done |
+| `scripts/apache.mjs`: export the built site for Apache/PHP shared hosting (`.htaccess`) | done |
 
 **Not built yet:**
 
@@ -77,6 +78,12 @@ node scripts/fidelity.mjs --work .wp-exit-work --out ../client-site [--config fi
 node scripts/verify.mjs --static dist --mode parity        # built files vs. old WordPress SEO
 node scripts/verify.mjs --target https://preview.pages.dev  # real host behaviour
 node scripts/verify.mjs --against origin/main               # baseline never loses an entry
+
+# 5. Optional: shared hosting (Apache + PHP, e.g. xneelo) instead of Cloudflare Pages.
+#    Turns _redirects, edge rules (410s, ?p= links) and _headers into .htaccess and
+#    swaps the domain-check Function for a PHP copy. Upload the folder's contents to
+#    the web root, then run the live verify against the real domain.
+node scripts/apache.mjs --site ../client-site --out ../client-site-apache
 ```
 
 ### Exit codes

@@ -166,6 +166,14 @@ export async function runGenerate(opts, deps = {}) {
   for (const c of ['pages', 'posts', 'archives']) await mkdir(join(out, 'src', 'content', c), { recursive: true });
 
   // ---- media ----
+  // Files that redirects point at (attachment pages, old ?p= links) must ship too, or the
+  // 301 lands on a missing file.
+  const isUpload = (t) => typeof t === 'string' && t.startsWith('/wp-content/uploads/');
+  const redirectFiles = [
+    ...map.redirects.map((r) => r.to),
+    ...(map.edge.query ?? []).flatMap((q) => [q.target, ...Object.values(q.values ?? {})]),
+  ].filter(isUpload);
+  for (const t of redirectFiles) mediaPaths.add(decodeURIComponent(t.split(/[?#]/)[0]));
   const pageCount = map.pages.length;
   if (mediaPaths.size + pageCount + 20 > PAGES_LIMITS.maxFiles) {
     throw new Error(`site needs about ${mediaPaths.size + pageCount} files; Cloudflare Pages allows ${PAGES_LIMITS.maxFiles}. Out of scope for v1.`);

@@ -142,6 +142,21 @@ describe('static mode', () => {
     assert.match(msgs, /\/gone-page\/ 410 entry is not routed/);
   });
 
+  test('a 301 to a file or page missing from the build fails; present ones and external targets pass', async () => {
+    const site = await makeSite(join(dir, 'targets'), {
+      redirects: '/old-about/ /about/ 301\n/logo-png/ /wp-content/uploads/logo.png 301\n/gone-png/ /wp-content/uploads/gone.png 301\n/big/ https://media.test/big.mp4 301\n',
+    });
+    await mkdir(join(site.dist, 'wp-content/uploads'), { recursive: true });
+    await writeFile(join(site.dist, 'wp-content/uploads/logo.png'), 'x');
+    const b = JSON.parse(await (await import('node:fs/promises')).readFile(site.baseline, 'utf8'));
+    b.entries.push({ path: '/logo-png/', outcome: 301, target: '/wp-content/uploads/logo.png', history: [] },
+      { path: '/gone-png/', outcome: 301, target: '/wp-content/uploads/gone.png', history: [] },
+      { path: '/big/', outcome: 301, target: 'https://media.test/big.mp4', history: [] });
+    await writeFile(site.baseline, JSON.stringify(b));
+    const { failures } = await runStatic(site);
+    assert.deepEqual(failures.map((f) => `${f.path} ${f.msg}`), ['/gone-png/ redirect target /wp-content/uploads/gone.png is not in the build']);
+  });
+
   test('missing _routes.json with edge rules is a failure; invalid inputs stop early', async () => {
     const site = await makeSite(join(dir, 'noroutes'), { routes: false });
     const { failures } = await runStatic(site);
