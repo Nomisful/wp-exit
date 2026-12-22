@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Paced live verify</title>
+  <desc id="d">Before: eight workers send bursts of redirect checks and the host firewall blocks the IP after 76 redirects in about 80 seconds. After: one shared gate spaces every request, so 285 redirects take about 15 minutes and nothing is blocked.</desc>
+  <rect width="960" height="300" rx="16" fill="#0f172a"/>
+  <text x="32" y="44" fill="#f8fafc" font-size="22" font-weight="700">Live verify on shared hosting: --gap-ms</text>
+  <text x="32" y="92" fill="#f87171" font-size="15" font-weight="700">Before: 8 parallel workers</text>
+  <g fill="#f87171">
+    <rect x="260" y="74" width="6" height="24"/><rect x="270" y="74" width="6" height="24"/><rect x="280" y="74" width="6" height="24"/><rect x="290" y="74" width="6" height="24"/>
+    <rect x="300" y="74" width="6" height="24"/><rect x="310" y="74" width="6" height="24"/><rect x="320" y="74" width="6" height="24"/><rect x="330" y="74" width="6" height="24"/>
+    <rect x="340" y="74" width="6" height="24"/><rect x="350" y="74" width="6" height="24"/><rect x="360" y="74" width="6" height="24"/><rect x="370" y="74" width="6" height="24"/>
+    <rect x="380" y="74" width="6" height="24"/><rect x="390" y="74" width="6" height="24"/><rect x="400" y="74" width="6" height="24"/><rect x="410" y="74" width="6" height="24"/>
+  </g>
+  <rect x="440" y="70" width="300" height="32" rx="8" fill="#7f1d1d"/>
+  <text x="590" y="91" fill="#fecaca" font-size="13" font-weight="700" text-anchor="middle">firewall blocks the IP (web, SSH, FTP)</text>
+  <text x="32" y="122" fill="#94a3b8" font-size="13">76 redirects in about 80 s, then about an hour cut off from the host until support lifted it</text>
+  <text x="32" y="180" fill="#34d399" font-size="15" font-weight="700">After: one shared gate</text>
+  <g fill="#34d399">
+    <rect x="260" y="162" width="6" height="24"/><rect x="300" y="162" width="6" height="24"/><rect x="340" y="162" width="6" height="24"/><rect x="380" y="162" width="6" height="24"/>
+    <rect x="420" y="162" width="6" height="24"/><rect x="460" y="162" width="6" height="24"/><rect x="500" y="162" width="6" height="24"/><rect x="540" y="162" width="6" height="24"/>
+    <rect x="580" y="162" width="6" height="24"/><rect x="620" y="162" width="6" height="24"/><rect x="660" y="162" width="6" height="24"/><rect x="700" y="162" width="6" height="24"/>
+    <rect x="740" y="162" width="6" height="24"/><rect x="780" y="162" width="6" height="24"/><rect x="820" y="162" width="6" height="24"/><rect x="860" y="162" width="6" height="24"/>
+  </g>
+  <text x="32" y="210" fill="#94a3b8" font-size="13">every request (pages, redirect targets, 410 probes, host hops) starts at least --gap-ms after the last one</text>
+  <g font-size="13" fill="#cbd5e1">
+    <text x="32" y="250">--gap-ms 3000: at most 20 requests a minute</text><text x="480" y="250">--timeout-ms 300000: slow routes, large pages</text>
+    <text x="32" y="272">one retry after a dropped connection, never after an HTTP answer</text><text x="480" y="272">media bodies cancelled, not downloaded</text>
+  </g>
+</svg>

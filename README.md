@@ -1,8 +1,37 @@
 # wp-exit
 
-Move a WordPress brochure site to a fast static Astro site on Cloudflare Pages
-**without losing a single URL or SEO signal**, and hand the owner a site an AI
-model can maintain instead of wp-admin.
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-nomisful-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/nomisful)
+
+Move a WordPress site to a fast static site that **looks and works exactly like the
+original**, keeps **every URL and SEO signal**, runs on **Cloudflare Pages or any
+Apache/PHP shared host**, and is maintained by asking Claude Code instead of logging
+in to wp-admin.
+
+**Proven in production.** On its first real run, wp-exit moved a business site
+(premium theme, Elementor, forms, a domain checker, six consent-gated trackers) to
+static hosting, first on a staging subdomain and then on the live domain. Visitors
+could not tell it had moved. All 312 protected URLs passed on the live domain, and
+the final push deleted nothing. Read the [case study](docs/case-study.md).
+
+![wp-exit pipeline](docs/img/pipeline.svg)
+
+## What it does
+
+- **Keeps every URL Google knows.** Pages, posts, attachments, archives, pagination,
+  `?p=` links and old Redirection rules each become a 200, exactly one 301, or an intentional 410.
+- **Keeps the look.** Fidelity mode keeps each page's rendered theme, Elementor layout
+  and animations, so the move is not a redesign.
+- **Keeps the features.** Forms (with spam honeypot), search, a domain checker,
+  contact buttons, and trackers held until cookie consent.
+- **Classifies every plugin.** Each plugin is dropped, rebuilt, kept as an external
+  service or replaced at build time, with a reason. Unknown plugins pause the run.
+- **Runs anywhere static.** Cloudflare Pages (`_redirects`, edge rules, Functions) or
+  one generated `.htaccess` + PHP for shared hosting, with a staging `noindex` switch.
+- **Proves it on every build.** An append-only SEO baseline is checked statically,
+  live (paced, so shared-host firewalls don't block you) and against `main` in CI.
+- **Hands the site to an AI.** After the move, the owner changes the site by asking
+  Claude Code. Scripts guard the URLs and SEO.
 
 wp-exit is meant to run inside Claude Code. Deterministic Node scripts do
 everything that affects URLs or SEO. The model only does judgment work afterwards:
@@ -11,10 +40,10 @@ cleaning up content, choosing components and wiring forms.
 ```
 WordPress export + plugin list + live site
         │
-  extract ─▶ classify ─▶ generate ─▶ (Claude cleanup) ─▶ verify ─▶ deploy
-        │                                                   ▲
-  inventory.json      plan.json      Astro site repo        │
-                                     + seo-baseline.json ───┘  (checked on every build)
+  extract ─▶ classify ─▶ generate ─▶ (fidelity) ─▶ verify ─▶ deploy (Pages or Apache)
+        │                                             ▲
+  inventory.json      plan.json      Astro site repo  │
+                                     + seo-baseline.json ┘  (checked on every build)
 ```
 
 ## Status
@@ -27,7 +56,9 @@ WordPress export + plugin list + live site
 | `scripts/generate.mjs`: Astro site, media, redirects, baseline | done |
 | `scripts/verify.mjs`: static, live and baseline-integrity checks | done |
 | `scripts/fidelity.mjs`: optional pixel-faithful copy of page-builder themes | done |
-| `scripts/apache.mjs`: export the built site for Apache/PHP shared hosting (`.htaccess`) | done |
+| `scripts/apache.mjs`: export the built site for Apache/PHP shared hosting (`.htaccess`), staging `--noindex` | done |
+| Paced live verify for shared hosts (`--gap-ms`, `--timeout-ms`, retry) | done |
+| First production migration: staging, then live ([case study](docs/case-study.md)) | done |
 
 **Not built yet:**
 
@@ -78,13 +109,24 @@ node scripts/fidelity.mjs --work .wp-exit-work --out ../client-site [--config fi
 node scripts/verify.mjs --static dist --mode parity        # built files vs. old WordPress SEO
 node scripts/verify.mjs --target https://preview.pages.dev  # real host behaviour
 node scripts/verify.mjs --against origin/main               # baseline never loses an entry
+# Shared hosting: pace every request so the host's firewall never sees a burst of redirects
+node scripts/verify.mjs --target https://example.com --gap-ms 3000 --timeout-ms 300000
 
 # 5. Optional: shared hosting (Apache + PHP, e.g. xneelo) instead of Cloudflare Pages.
 #    Turns _redirects, edge rules (410s, ?p= links) and _headers into .htaccess and
 #    swaps the domain-check Function for a PHP copy. Upload the folder's contents to
 #    the web root, then run the live verify against the real domain.
+#    --noindex marks a staging copy; without it any noindex in _headers is dropped.
+#    Pages whose forms still post to the Formspree placeholder are listed as a warning.
+node scripts/apache.mjs --site ../client-site --out ../client-site-staging --noindex
 node scripts/apache.mjs --site ../client-site --out ../client-site-apache
 ```
+
+The [shared hosting deploy guide](docs/deploy-shared-hosting.md) covers deploy keys
+locked to one folder, never-delete pushes, dry runs, file permissions, paced live
+checks and rollback.
+
+![Publishing: staging, checks, then live](docs/img/staging-to-live.svg)
 
 ### Exit codes
 
@@ -123,8 +165,21 @@ any edits made after generation.
 ## Design
 
 [DESIGN-wp-exit.md](DESIGN-wp-exit.md) has the architecture, the URL-class
-rules, and the engineering decisions (D1 to D14) with their reasoning.
+rules, and the engineering decisions (D1 to D16) with their reasoning.
+[docs/case-study.md](docs/case-study.md) has the first production run: results,
+timeline, the 14 problems found and what changed in the tool.
+
+## Contributing
+
+wp-exit is maintained by [Nomisful](https://github.com/Nomisful) in collaboration
+with [Simon Banda](https://github.com/simonbanda). Migration reports, plugin
+decisions and fixes are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Support
+
+wp-exit is free. If it saved you a migration, you can
+[buy us a coffee](https://buymeacoffee.com/nomisful).
 
 ## License
 
-No license is granted. All rights reserved.
+[MIT](LICENSE)

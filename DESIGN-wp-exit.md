@@ -321,6 +321,8 @@ From the engineering review. Each was decided by the owner; the full review reco
 | D12 | One shared `lib/rules.mjs` owns the formats and matcher, so verify and the live middleware run the same code. |
 | D13 | Tests use Node's built-in `node:test`; no test dependency in client repos. |
 | D14 | Skill-repo CI runs the full pipeline against a synthetic site under `wrangler pages dev`. |
+| D15 | From the first production run ([case study](docs/case-study.md)): live verify sends every request through one shared gate (`--gap-ms`) with a single retry on a dropped connection, because shared hosts block IPs that send bursts of redirects. |
+| D16 | The Apache export owns `noindex`: added only with `--noindex` (staging), always stripped otherwise, so a staging header can never reach a live site. |
 | IMPL-1 | `_routes.json` cannot hold mid-path wildcards, so one-segment gone patterns are expanded against the inventory (unlisted matches return 404, not 410). |
 | IMPL-2 | Allowed baseline transitions: 200→301, 200→410, 301 retarget, 301→410, each with a history record. |
 

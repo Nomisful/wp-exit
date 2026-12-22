@@ -1,5 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { buildHtaccess } from '../lib/apache.mjs';
 import { matchEdge, GONE, MOVED } from '../lib/rules.mjs';
 
@@ -8,7 +14,7 @@ const edge = {
   query: [{ param: 'p', values: { 12: '/about/', 13: null, 14: '/wp-content/uploads/a$1%20b.png' } }, { param: 's', target: '/' }],
 };
 const redirects = '# comment\n/old-about/ /about/ 301\n/caf%C3%A9/ /cafe/ 301\n/out/ https://example.org/x 302\n';
-const ht = buildHtaccess({ redirects, edge, headers: '/*\n  X-Robots-Tag: noindex\n', domainCheck: true, notFound: true });
+const ht = buildHtaccess({ redirects, edge, headers: '/*\n  X-Robots-Tag: noindex\n', domainCheck: true, notFound: true, noindex: true });
 
 // Mod_rewrite emulation for what the generated file uses: per-directory patterns on the
 // decoded path without its leading slash, QUERY_STRING conditions, first match wins.
@@ -65,4 +71,41 @@ test('headers, HTTPS, 404 page, directory listing and the PHP domain checker', (
 test('rules Apache cannot express here are refused, not dropped', () => {
   assert.throws(() => buildHtaccess({ redirects: '/blog/* /news/:splat 301\n' }), /splat/);
   assert.throws(() => buildHtaccess({ headers: '/assets/*\n  Cache-Control: max-age=60\n' }), /no Apache translation/);
+});
+
+test('export: a staging noindex baked into _headers never reaches a live export', () => {
+  const headers = '/*\n  X-Robots-Tag: noindex\n  X-Frame-Options: SAMEORIGIN\n';
+  const live = buildHtaccess({ headers });
+  assert.doesNotMatch(live, /noindex/i);
+  assert.match(live, /Header always set X-Frame-Options "SAMEORIGIN"/, 'other headers kept');
+  const staging = buildHtaccess({ headers, noindex: true });
+  assert.equal(staging.match(/X-Robots-Tag "noindex"/g).length, 1, 'exactly one noindex for staging');
+  assert.match(buildHtaccess({ noindex: true }), /Header always set X-Robots-Tag "noindex"/, 'flag works without _headers');
+});
+
+test('export: .user.ini left by WordPress security plugins is denied', () => {
+  assert.match(buildHtaccess({}), /<Files "\.user\.ini">[\s\S]*Require all denied[\s\S]*Deny from all[\s\S]*<\/Files>/);
+});
+
+test('export: script drops noindex by default, adds it with --noindex, and lists placeholder forms', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'wpx-apache-'));
+  try {
+    const site = join(root, 'site');
+    await mkdir(join(site, 'dist', 'contact'), { recursive: true });
+    await writeFile(join(site, 'dist', '_headers'), '/*\n  X-Robots-Tag: noindex\n');
+    await writeFile(join(site, 'dist', 'index.html'), '<form action="/api/contact.php"></form>');
+    await writeFile(join(site, 'dist', 'contact', 'index.html'), '<form action="https://formspree.io/f/FORMSPREE_FORM_ID"></form>');
+    const script = fileURLToPath(new URL('../scripts/apache.mjs', import.meta.url));
+    const run = (out, ...extra) => execFileSync(process.execPath, [script, '--site', site, '--out', join(root, out), ...extra], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    run('live');
+    const live = await readFile(join(root, 'live', '.htaccess'), 'utf8');
+    assert.doesNotMatch(live, /noindex/i);
+    assert.ok(!existsSync(join(root, 'live', '_headers')), 'Cloudflare file not copied');
+    run('staging', '--noindex');
+    assert.match(await readFile(join(root, 'staging', '.htaccess'), 'utf8'), /X-Robots-Tag "noindex"/);
+    const r = spawnSync(process.execPath, [script, '--site', site, '--out', join(root, 'warn')], { encoding: 'utf8' });
+    assert.equal(r.status, 0);
+    assert.match(r.stderr, /WARNING: 1 page\(s\)[\s\S]*\/contact\/index\.html/);
+    assert.doesNotMatch(r.stderr, /\/index\.html\n[\s\S]*\/index\.html/, 'only the placeholder page is listed');
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

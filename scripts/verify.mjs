@@ -7,6 +7,8 @@
 //   node scripts/verify.mjs --target https://abc.site.pages.dev --mode parity
 //   node scripts/verify.mjs --target https://example.com --mode guard \
 //     --noncanonical-origin http://www.example.com --sample 20
+// Shared hosting (a firewall blocks bursts of redirects): pace requests and allow slow pages
+//   node scripts/verify.mjs --target https://example.com --mode guard --gap-ms 3000 --timeout-ms 300000
 // Baseline integrity against main (eng review D3; CI checks out with fetch-depth 0):
 //   node scripts/verify.mjs --against origin/main
 //
@@ -109,11 +111,39 @@ export async function runStatic({ dist, baseline, edge, mode = 'guard' }) {
 // Live mode
 // ---------------------------------------------------------------------------
 
-async function get(fetchImpl, url) {
-  const res = await fetchImpl(url, { redirect: 'manual', headers: { 'user-agent': UA }, signal: AbortSignal.timeout(15_000) });
-  // Always read the body: an unread body on a connection the server closes crashes Node's fetch (undici).
-  const body = await res.text();
-  return { status: res.status, headers: res.headers, text: async () => body };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// One shared request gate for the whole live run (main loop, 410 probes, non-canonical hops):
+// requests start at least gapMs apart however many workers run, because shared hosts'
+// firewalls block an IP that sends a burst of redirects. A dropped connection is retried
+// once after a pause; an HTTP answer of any status is never retried.
+export function makeGetter(fetchImpl, { gapMs = 0, timeoutMs = 15_000 } = {}) {
+  // Slots are handed out one at a time and measured from the previous request's real start,
+  // so a late wake-up can never squeeze two requests closer than gapMs.
+  let queue = Promise.resolve();
+  let last = -Infinity;
+  const slot = () => (queue = queue.then(async () => {
+    const wait = last + gapMs - Date.now();
+    if (wait > 0) await sleep(wait);
+    last = Date.now();
+  }));
+  const once = async (url) => {
+    if (gapMs) await slot();
+    const res = await fetchImpl(url, { redirect: 'manual', headers: { 'user-agent': UA }, signal: AbortSignal.timeout(timeoutMs) });
+    // Only HTML is read: status and headers decide media checks, and media bodies over a slow
+    // route cost gigabytes. Cancel (not ignore) the rest: an unread body on a connection the
+    // server closes crashes Node's fetch (undici).
+    const type = res.headers.get('content-type');
+    const html = !type || /text\/html/i.test(type);
+    const body = html ? await res.text() : (await res.body?.cancel(), '');
+    return { status: res.status, headers: res.headers, text: async () => body };
+  };
+  return async (url) => {
+    try { return await once(url); } catch {
+      await sleep(Math.max(gapMs, 1000));
+      return once(url);
+    }
+  };
 }
 
 function locationPath(res, base) {
@@ -136,7 +166,7 @@ function slashVariant(path) {
   return path.endsWith('/') ? path.slice(0, -1) : `${path}/`;
 }
 
-export async function runLive({ target, baseline, edge, mode = 'guard', concurrency = 8, noncanonicalOrigin, sample = 20, fetchImpl = globalThis.fetch }) {
+export async function runLive({ target, baseline, edge, mode = 'guard', concurrency = 8, noncanonicalOrigin, sample = 20, fetchImpl = globalThis.fetch, gapMs = 0, timeoutMs = 15_000 }) {
   const failures = [];
   const fail = (path, msg) => failures.push({ path, msg });
   const inputs = await loadInputs({ baseline, edge });
@@ -146,8 +176,9 @@ export async function runLive({ target, baseline, edge, mode = 'guard', concurre
   const origin = new URL(target).origin;
   let checked = 0;
 
+  const get = makeGetter(fetchImpl, { gapMs, timeoutMs });
   const safeGet = async (path, url) => {
-    try { return await get(fetchImpl, url); } catch (err) { fail(path, `request failed: ${err.message}`); return null; }
+    try { return await get(url); } catch (err) { fail(path, `request failed: ${err.message}`); return null; }
   };
 
   await pool(b.entries, concurrency, async (entry) => {
@@ -262,6 +293,8 @@ async function main() {
       baseline: { type: 'string', default: 'seo-baseline.json' },
       edge: { type: 'string', default: 'edge-rules.json' },
       concurrency: { type: 'string', default: '8' },
+      'gap-ms': { type: 'string', default: '0' },
+      'timeout-ms': { type: 'string', default: '15000' },
       'noncanonical-origin': { type: 'string' },
       sample: { type: 'string', default: '20' },
     },
@@ -284,7 +317,7 @@ async function main() {
     if (values.target) {
       const r = await runLive({
         target: values.target, baseline: values.baseline, edge: values.edge, mode: values.mode,
-        concurrency: Number(values.concurrency), noncanonicalOrigin: values['noncanonical-origin'], sample: Number(values.sample),
+        concurrency: Number(values.concurrency), gapMs: Number(values['gap-ms']), timeoutMs: Number(values['timeout-ms']), noncanonicalOrigin: values['noncanonical-origin'], sample: Number(values.sample),
       });
       print(`live ${values.mode} ${values.target}`, r); failed ||= r.failures.length > 0;
     }

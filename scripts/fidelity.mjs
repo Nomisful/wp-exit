@@ -122,9 +122,11 @@ const snapDir = join(SITE, 'src', 'snapshots');
 await rm(snapDir, { recursive: true, force: true }); // no stale snapshot outlives its page
 const wanted = new Set();
 let domainForm = false;
+const deadLinks = [];
 for (const u of pages) {
   const r = clean(await readFile(join(WORK, u.htmlFile), 'utf8'), u.path);
   domainForm ||= r.domainForm;
+  if (r.deadLinks) deadLinks.push({ path: u.path, count: r.deadLinks });
   const key = u.path === '/' ? 'index' : u.path.replace(/^\/+|\/+$/g, '');
   const file = join(snapDir, `${key}.html`);
   await mkdir(dirname(file), { recursive: true });
@@ -181,6 +183,7 @@ if (domainForm) {
 }
 if (config.siteAssets) await copyTree(resolve(dirname(configFile), config.siteAssets), SITE);
 
-await writeFile(join(WORK, 'fidelity-report.json'), JSON.stringify({ pages: pages.length, assets: done.size, failed }, null, 2));
+await writeFile(join(WORK, 'fidelity-report.json'), JSON.stringify({ pages: pages.length, assets: done.size, failed, deadLinks }, null, 2));
 log(`fidelity: ${pages.length} pages, ${done.size} assets, ${failed.length} not available`);
 for (const f of failed) log(`  ! ${f.path}: ${f.error}`);
+if (deadLinks.length) log(`fidelity: ${deadLinks.reduce((n, d) => n + d.count, 0)} link(s) on ${deadLinks.length} page(s) go nowhere without WordPress ("#", empty, Elementor popups); see deadLinks in fidelity-report.json`);

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Publishing: staging first, then live, on shared hosting</title>
+  <desc id="d">The build is exported twice: a staging copy with noindex pushed by a deploy key locked to the staging folder, then, after checks and a dry run, a live copy without noindex pushed by a second locked key. Pushes never delete, and every live push writes its file list as the rollback record.</desc>
+  <rect width="960" height="400" rx="16" fill="#0f172a"/>
+  <text x="32" y="44" fill="#f8fafc" font-size="22" font-weight="700">Publishing on shared hosting: staging, checks, then live</text>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker></defs>
+  <g font-size="13" fill="#cbd5e1">
+    <rect x="32" y="84" width="170" height="104" rx="10" fill="#1e293b" stroke="#334155"/>
+    <text x="48" y="110" fill="#f8fafc" font-weight="700">Static build</text>
+    <text x="48" y="132">npm run build</text><text x="48" y="150">static verify (guard)</text><text x="48" y="168">menu / page tests</text>
+  </g>
+  <g font-size="13" fill="#0f172a">
+    <rect x="252" y="70" width="210" height="60" rx="10" fill="#a78bfa"/>
+    <text x="268" y="96" font-weight="700">apache.mjs --noindex</text><text x="268" y="116">staging export</text>
+    <rect x="252" y="196" width="210" height="60" rx="10" fill="#38bdf8"/>
+    <text x="268" y="222" font-weight="700">apache.mjs</text><text x="268" y="242">live export: noindex stripped</text>
+  </g>
+  <g font-size="13" fill="#cbd5e1">
+    <rect x="512" y="70" width="200" height="60" rx="10" fill="#1e293b" stroke="#a78bfa"/>
+    <text x="528" y="96" fill="#f8fafc" font-weight="700">staging folder</text><text x="528" y="116">key locked by rrsync</text>
+    <rect x="512" y="196" width="200" height="60" rx="10" fill="#1e293b" stroke="#38bdf8"/>
+    <text x="528" y="222" fill="#f8fafc" font-weight="700">live web root</text><text x="528" y="242">second locked key</text>
+  </g>
+  <g font-size="13" fill="#0f172a">
+    <rect x="762" y="70" width="170" height="60" rx="10" fill="#34d399"/>
+    <text x="778" y="96" font-weight="700">live verify</text><text x="778" y="116">--gap-ms 3000</text>
+    <rect x="762" y="196" width="170" height="60" rx="10" fill="#34d399"/>
+    <text x="778" y="222" font-weight="700">spot checks</text><text x="778" y="242">then full paced verify</text>
+  </g>
+  <g stroke="#94a3b8" stroke-width="2" marker-end="url(#a)" fill="none">
+    <path d="M202 120 H226 V100 H248"/><path d="M462 100 H508"/><path d="M712 100 H758"/>
+    <path d="M847 130 V160 H357 V192"/>
+    <path d="M462 226 H508"/><path d="M712 226 H758"/>
+  </g>
+  <rect x="380" y="146" width="240" height="26" rx="13" fill="#f59e0b"/>
+  <text x="500" y="164" font-size="12" font-weight="700" fill="#0f172a" text-anchor="middle">owner OK + dry run first</text>
+  <g font-size="13" fill="#cbd5e1">
+    <text x="32" y="300" fill="#f8fafc" font-weight="700">Rules that kept the live site safe</text>
+    <text x="32" y="324">• pushes send changed files only (checksum) and never delete; WordPress files stay in place</text>
+    <text x="32" y="346">• each deploy key can write to one folder only: no shell, no reads, no deletes</text>
+    <text x="32" y="368">• every live push saves its file list: rollback means removing those folders, not just restoring .htaccess</text>
+  </g>
+</svg>

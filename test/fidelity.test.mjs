@@ -52,6 +52,12 @@ test('clean: no contact config, no buttons; missing formspree ID leaves the visi
   assert.match(html, /formspree\.io\/f\/FORMSPREE_FORM_ID/);
 });
 
+test('clean: counts links that go nowhere without WordPress', () => {
+  const page = '<html><body><a href="#">Chat</a><a>Bare</a><a href="#elementor-action%3Aaction%3Dpopup">Pop</a><a href="#top">Top</a><a href="/x/">X</a></body></html>';
+  assert.equal(makeCleaner({ origin: ORIGIN })(page, '/').deadLinks, 3);
+  assert.equal(makeCleaner({ origin: ORIGIN })('<html><body><a href="/y/">Y</a></body></html>', '/').deadLinks, 0);
+});
+
 test('assetPaths and cssRefs find same-site files, skip other hosts and url(#id)', () => {
   assert.deepEqual([...assetPaths('src="/wp-content/a.png" x:"\\/wp-includes\\/js\\/b.js?ver=2"')], ['/wp-content/a.png', '/wp-includes/js/b.js']);
   const refs = cssRefs(`@import "../base.css"; a{background:url('img/x%20y.png')} b{mask:url(#m)} c{background:url(https://cdn.other.com/z.png)} d{src:url(https://www.example.co.za/wp-content/f.woff2)}`,

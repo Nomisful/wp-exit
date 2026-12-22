@@ -8,7 +8,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { compareParity, checkGuard, pickSnapshot, JSONLD_TRANSFORM } from '../lib/seo-compare.mjs';
-import { runStatic, runLive, runTransition, htmlFileFor } from '../scripts/verify.mjs';
+import { runStatic, runLive, runTransition, htmlFileFor, makeGetter } from '../scripts/verify.mjs';
 
 const run = promisify(execFile);
 const script = fileURLToPath(new URL('../scripts/verify.mjs', import.meta.url));
@@ -222,6 +222,55 @@ describe('live mode', () => {
       behavior.chain = false;
       behavior.aboutTitle = 'About | Sunrise';
     }
+  });
+
+  test('paces every request, probes and host hops included, across all workers (--gap-ms)', async () => {
+    const starts = [];
+    const fetchImpl = (url, opts) => { starts.push(Date.now()); return fetch(url, opts); };
+    const r = await runLive({ target: origin, baseline: site.baseline, edge: site.edge, mode: 'parity', concurrency: 4, gapMs: 60,
+      noncanonicalOrigin: `http://127.0.0.1:${hostRedirector.address().port}`, sample: 3, fetchImpl });
+    assert.deepEqual(r.failures, []);
+    assert.ok(starts.length > r.checked, 'slash variants, redirect targets and hops were requested too');
+    const gaps = starts.slice(1).map((t, i) => t - starts[i]);
+    assert.ok(Math.min(...gaps) >= 55, `smallest gap ${Math.min(...gaps)}ms`);
+  });
+
+  test('retries a dropped connection once, never an HTTP answer, and honours --timeout-ms', async () => {
+    const seen = new Map();
+    const flaky = (url, opts) => {
+      const n = (seen.get(url) ?? 0) + 1; seen.set(url, n);
+      if (n === 1) return Promise.reject(new TypeError('fetch failed'));
+      return fetch(url, opts);
+    };
+    const ok = await runLive({ target: origin, baseline: site.baseline, edge: site.edge, mode: 'parity', fetchImpl: flaky });
+    assert.deepEqual(ok.failures, []);
+    assert.ok([...seen.values()].every((n) => n >= 2), 'every dropped URL was retried');
+
+    let n = 0;
+    const answer = await makeGetter(() => { n++; return Promise.resolve(new Response('busy', { status: 503 })); })('http://x/');
+    assert.equal(answer.status, 503);
+    assert.equal(n, 1, 'an HTTP answer is never retried');
+    n = 0;
+    await assert.rejects(makeGetter(() => { n++; return Promise.reject(new TypeError('fetch failed')); })('http://x/'));
+    assert.equal(n, 2, 'a dropped connection is retried exactly once');
+
+    const hang = (url, opts) => new Promise((_, reject) => opts.signal.addEventListener('abort', () => reject(opts.signal.reason)));
+    const t0 = Date.now();
+    const slow = await runLive({ target: origin, baseline: site.baseline, edge: site.edge, fetchImpl: hang, timeoutMs: 40 });
+    assert.ok(slow.failures.length >= 6 && slow.failures.every((f) => /request failed/.test(f.msg)));
+    assert.ok(Date.now() - t0 < 5000, 'timed out quickly instead of the 15 s default');
+  });
+
+  test('retries: non-HTML bodies are cancelled, not downloaded; HTML is read', async () => {
+    let cancelled = false;
+    const media = () => new Response(new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(1024)); }, cancel() { cancelled = true; } }),
+      { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    const r = await makeGetter(media)('http://x/a.jpg');
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), '');
+    assert.ok(cancelled);
+    const page = await makeGetter(() => new Response('<title>T</title>', { headers: { 'content-type': 'text/html' } }))('http://x/');
+    assert.equal(await page.text(), '<title>T</title>');
   });
 
   test('unreachable target is a failure, not a pass', async () => {

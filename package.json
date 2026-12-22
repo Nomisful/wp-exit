@@ -2,7 +2,7 @@
   "name": "wp-exit",
   "version": "0.1.0",
   "private": true,
-  "description": "Claude Code skill that migrates a WordPress brochure site to Astro on Cloudflare Pages with an AI operating layer.",
+  "description": "Move a WordPress site to a fast static site (Cloudflare Pages or any Apache/PHP host) that looks the same, keeps every URL and SEO signal, and is maintained with Claude Code instead of wp-admin.",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -14,5 +14,25 @@
     "fast-xml-parser": "^5.11.2",
     "node-html-parser": "^9.0.4",
     "turndown": "^7.2.4"
-  }
+  },
+  "license": "MIT",
+  "keywords": [
+    "wordpress",
+    "migration",
+    "static-site",
+    "astro",
+    "cloudflare-pages",
+    "apache",
+    "htaccess",
+    "seo",
+    "redirects",
+    "claude-code"
+  ],
+  "funding": "https://buymeacoffee.com/nomisful",
+  "contributors": [
+    {
+      "name": "Simon Banda",
+      "url": "https://github.com/simonbanda"
+    }
+  ]
 }

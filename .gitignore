@@ -8,3 +8,8 @@ node_modules/
 GATES.md
 .unlazy-hook-state.json
 .swarm/
+
+# secrets
+.env
+.env.*
+!.env.example
